@@ -62,58 +62,203 @@ export function getConfigData(responseData: string, urlPrefix: string, urlLimit:
     return output;
 }
 
+const RETRYABLE_ERROR_CODES = new Set(['ECONNRESET', 'ETIMEDOUT', 'ECONNABORTED', 'EPIPE', 'EAI_AGAIN']);
+
+function sleep(ms: number) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+export function formatDuration(ms: number): string {
+    if (!Number.isFinite(ms) || ms < 0) {
+        return 'calculating...';
+    }
+    const totalSeconds = Math.ceil(ms / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    if (hours > 0) {
+        return `${hours}h ${minutes}m ${seconds}s`;
+    }
+    if (minutes > 0) {
+        return `${minutes}m ${seconds}s`;
+    }
+    return `${seconds}s`;
+}
+
+/** Token-interval rate limiter that paces request starts across concurrent workers. */
+export class RateLimiter {
+    private minIntervalMs: number;
+    private nextAvailableTime: number = 0;
+    private queue: Promise<void> = Promise.resolve();
+
+    constructor(requestsPerSecond: number) {
+        this.minIntervalMs = requestsPerSecond > 0 ? 1000 / requestsPerSecond : 0;
+    }
+
+    async wait(): Promise<void> {
+        if (this.minIntervalMs <= 0) {
+            return;
+        }
+        const task = this.queue.then(async () => {
+            const now = Date.now();
+            const waitMs = Math.max(0, this.nextAvailableTime - now);
+            this.nextAvailableTime = Math.max(now, this.nextAvailableTime) + this.minIntervalMs;
+            if (waitMs > 0) {
+                await sleep(waitMs);
+            }
+        });
+        this.queue = task.catch(() => {});
+        return task;
+    }
+}
+
+export interface ProcessConfigOptions {
+    concurrency?: number;
+    requestsPerSecond?: number;
+    rateLimiter?: RateLimiter;
+    onBatchComplete?: (info: {
+        completed: number;
+        total: number;
+        itemsInBatch: number;
+        failed: boolean;
+    }) => void;
+}
+
+export async function getWithRetry(
+    axiosInstance: any,
+    url: string,
+    maxRetries: number = 3,
+    baseDelayMs: number = 1000,
+    rateLimiter?: RateLimiter
+) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+            if (rateLimiter) {
+                await rateLimiter.wait();
+            }
+            return await axiosInstance.get(url);
+        } catch (err: any) {
+            const status = err?.response?.status;
+            const isRetryable =
+                RETRYABLE_ERROR_CODES.has(err?.code) ||
+                status === 429 ||
+                (typeof status === 'number' && status >= 500);
+
+            if (!isRetryable || attempt === maxRetries) {
+                console.error(`Request failed for ${url}:`, err);
+                return undefined;
+            }
+
+            const delayMs = baseDelayMs * Math.pow(2, attempt);
+            console.warn(`Transient error (${err?.code || status}) for ${url}. Retrying in ${delayMs}ms (attempt ${attempt + 1}/${maxRetries})...`);
+            await sleep(delayMs);
+        }
+    }
+    return undefined;
+}
+
 /** Returns the Steam API extraction result from a given configuration.
  *
  * @param {Object} axiosInstance: An Axios instance used to make web requests.
  * @param {Object} config: A configuration that was returned from `getConfigData()`.
+ * @param {number|ProcessConfigOptions} optionsOrConcurrency: Concurrency limit or options object (concurrency, rate limit, progress callback).
  * @returns {Promise} A promise which returns an object containing Steam API data pertaining to the queried apps.
  */
-export function processConfigData(axiosInstance: any, config: any) {
-    let promises = [];
-    for (let i = 0; i < config['urls'].length; i++) {
-        promises.push(axiosInstance.get(config['urls'][i]).catch(console.error));
-        console.log(`${promises.length} promise(s) are queued.`);
-    }
-    
-    let itemMapping = {};
-    return Promise.all(promises).then(function(results) {
-        results.forEach(function(response){
-            let endpointData = response.data.response;
+export async function processConfigData(
+    axiosInstance: any,
+    config: any,
+    optionsOrConcurrency: number | ProcessConfigOptions = {}
+) {
+    const options: ProcessConfigOptions =
+        typeof optionsOrConcurrency === 'number'
+            ? { concurrency: optionsOrConcurrency }
+            : optionsOrConcurrency;
 
-            if (endpointData.total_count > endpointData.count) {
-                console.warn(`WARNING! Pagination is required to access remaining data. Got ${endpointData.total_count} total items but only retrieved ${endpointData.count}.`);
-                console.warn(`You can manually check this URL for any remaining data:\n${response.config.url}&cursor=${endpointData.next_cursor}`);
-                if (endpointData.count > 0 && endpointData.total_count > API_RESPONSE_COUNT) {
-                    console.warn("WARNING! This is likely a true positive, you should check the URL in case data was actually missed");
-                } else {
-                    console.log("This is likely a false positive, since the Steam API can pick up items from removed apps");
-                }
-            }
+    const concurrency = options.concurrency ?? 5;
+    const rateLimiter =
+        options.rateLimiter ??
+        (options.requestsPerSecond && options.requestsPerSecond > 0
+            ? new RateLimiter(options.requestsPerSecond)
+            : undefined);
 
-            if (endpointData.definitions) {
-                endpointData.definitions.forEach(function(item) {
-                    // Initial item mapping setup when adding items to this app for the first time
-                    if (!itemMapping[`${item.appid}`]) {
-                        itemMapping[`${item.appid}`] = {
-                            'name': config['app'][`${item.appid}`]['name'],
-                            'items': [],
-                            'pointsShopUrl': config['app'][`${item.appid}`]['pointsShopUrl'],
-                        };
-                    }
-                    // Add extra info about the app, since this is available from the response and discarding all this hard-earned data would be wasteful
-                    itemMapping[`${item.appid}`]['items'].push({
-                        'name': item.community_item_data.item_name, // This is more consistent than item_title, especially when for Item Bundles
-                        'itemType': getCommunityItemType(item.community_item_class),
-                        'cost': item.point_cost,
-                        'pointsShopUrl': getPointShopClusterUrl(itemMapping[`${item.appid}`]['pointsShopUrl'], item.community_item_class),
-                        'imageUrl': getImageUrl(`${item.appid}`, getImageName(item.community_item_data, item.community_item_class), item.community_item_class),
-                    });
+    const urls: string[] = config['urls'] || [];
+    const results: any[] = [];
+    let nextIndex = 0;
+    let completedCount = 0;
+
+    async function worker() {
+        while (nextIndex < urls.length) {
+            const currentIndex = nextIndex++;
+            const response = await getWithRetry(axiosInstance, urls[currentIndex], 3, 1000, rateLimiter);
+            results[currentIndex] = response;
+            completedCount++;
+            if (options.onBatchComplete) {
+                const definitions = response?.data?.response?.definitions;
+                options.onBatchComplete({
+                    completed: completedCount,
+                    total: urls.length,
+                    itemsInBatch: Array.isArray(definitions) ? definitions.length : 0,
+                    failed: !response || !response.data || !response.data.response,
                 });
             }
-        });
-    }).then(function() {
-        return itemMapping;
-    }).catch(console.error); // Error handling
+        }
+    }
+
+    const workerCount = Math.min(Math.max(1, concurrency), urls.length);
+    const workers = [];
+    for (let i = 0; i < workerCount; i++) {
+        workers.push(worker());
+    }
+    await Promise.all(workers);
+
+    let itemMapping = {};
+    results.forEach(function(response) {
+        if (!response || !response.data || !response.data.response) {
+            return;
+        }
+        let endpointData = response.data.response;
+
+        if (endpointData.total_count > endpointData.count) {
+            console.warn(`WARNING! Pagination is required to access remaining data. Got ${endpointData.total_count} total items but only retrieved ${endpointData.count}.`);
+            console.warn(`You can manually check this URL for any remaining data:\n${response.config.url}&cursor=${endpointData.next_cursor}`);
+            if (endpointData.count > 0 && endpointData.total_count > API_RESPONSE_COUNT) {
+                console.warn("WARNING! This is likely a true positive, you should check the URL in case data was actually missed");
+            } else {
+                console.log("This is likely a false positive, since the Steam API can pick up items from removed apps");
+            }
+        }
+
+        if (endpointData.definitions) {
+            endpointData.definitions.forEach(function(item) {
+                const itemName = item.community_item_data.item_name; // This is more consistent than item_title, especially when for Item Bundles
+                const imageUrl = getImageUrl(`${item.appid}`, getImageName(item.community_item_data, item.community_item_class), item.community_item_class);
+                // Skip ghost non-bundle items that have neither a name nor an image
+                if (item.community_item_class !== 0 && !(itemName && itemName.trim()) && !imageUrl) {
+                    return;
+                }
+                // Initial item mapping setup when adding items to this app for the first time
+                if (!itemMapping[`${item.appid}`]) {
+                    itemMapping[`${item.appid}`] = {
+                        'name': config['app'][`${item.appid}`]['name'],
+                        'items': [],
+                        'pointsShopUrl': config['app'][`${item.appid}`]['pointsShopUrl'],
+                    };
+                }
+                // Add extra info about the app, since this is available from the response and discarding all this hard-earned data would be wasteful
+                itemMapping[`${item.appid}`]['items'].push({
+                    'name': itemName,
+                    'itemType': getCommunityItemType(item.community_item_class),
+                    'cost': item.point_cost,
+                    'pointsShopUrl': getPointShopClusterUrl(itemMapping[`${item.appid}`]['pointsShopUrl'], item.community_item_class),
+                    'imageUrl': imageUrl,
+                    'createdAt': item.timestamp_created ?? 0,
+                    'updatedAt': item.timestamp_updated ?? 0,
+                });
+            });
+        }
+    });
+
+    return itemMapping;
 }
 
 function getCommunityItemType(itemClass: number) {
@@ -168,10 +313,13 @@ function getImageName(itemData: any, itemClass: number) {
         // animated - in which case, the large image is more preferable in terms of visualisation.
         return itemData.item_image_small;
     }
-    return itemData.item_image_large;
+    return itemData.item_image_large || itemData.item_image_small || '';
 }
 
 function getImageUrl(appId: string, imageNameWithExtension: string, itemClass: number) {
+    if (!imageNameWithExtension) {
+        return '';
+    }
     switch(itemClass) {
         case 15:
         case 14:
@@ -232,6 +380,12 @@ export function processConfigDataRecursive(axiosInstance: any, itemMapping: any,
                       }
 
                       endpointData.definitions.forEach(function(item) {
+                          const itemName = item.community_item_data.item_name; // This is more consistent than item_title, especially when for Item Bundles
+                          const imageUrl = getImageUrl(`${item.appid}`, getImageName(item.community_item_data, item.community_item_class), item.community_item_class);
+                          // Skip ghost non-bundle items that have neither a name nor an image
+                          if (item.community_item_class !== 0 && !(itemName && itemName.trim()) && !imageUrl) {
+                              return;
+                          }
                           // App ID did not show up in the list of apps from the Steam API, so use the ID as a fallback name
                           if (!config['app'][`${item.appid}`]) {
                               config['app'][`${item.appid}`] = {
@@ -250,11 +404,13 @@ export function processConfigDataRecursive(axiosInstance: any, itemMapping: any,
                           }
                           // Add extra info about the app, since this is available from the response and discarding all this hard-earned data would be wasteful
                           itemMapping[`${item.appid}`]['items'].push({
-                              'name': item.community_item_data.item_name, // This is more consistent than item_title, especially when for Item Bundles
+                              'name': itemName,
                               'itemType': getCommunityItemType(item.community_item_class),
                               'cost': item.point_cost,
                               'pointsShopUrl': getPointShopClusterUrl(itemMapping[`${item.appid}`]['pointsShopUrl'], item.community_item_class),
-                              'imageUrl': getImageUrl(`${item.appid}`, getImageName(item.community_item_data, item.community_item_class), item.community_item_class),
+                              'imageUrl': imageUrl,
+                              'createdAt': item.timestamp_created ?? 0,
+                              'updatedAt': item.timestamp_updated ?? 0,
                           });
                       });
 

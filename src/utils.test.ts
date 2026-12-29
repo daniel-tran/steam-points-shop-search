@@ -288,7 +288,9 @@ describe('Utils unit tests', () => {
                            "itemType": "Item Bundle",
                            "cost": "0",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/440/cluster/0",
-                           "imageUrl": ""
+                           "imageUrl": "",
+                           "createdAt": 1612913866,
+                           "updatedAt": 1620665400
                        }
                    ],
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/440"
@@ -301,21 +303,27 @@ describe('Utils unit tests', () => {
                            "itemType": "Animated Sticker",
                            "cost": "1000",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1435780/cluster/6",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/e331c234f9c241118eff464a4a575da99625af91.png"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/e331c234f9c241118eff464a4a575da99625af91.png",
+                           "createdAt": 1625205994,
+                           "updatedAt": 1626057643
                        },
                        {
                            "name": ":FFpizza:",
                            "itemType": "Emoticon",
                            "cost": "100",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1435780/cluster/7",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/b86c859e3fc6b58b39eb960cc1de31866dc7cac0.png"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/b86c859e3fc6b58b39eb960cc1de31866dc7cac0.png",
+                           "createdAt": 1624618947,
+                           "updatedAt": 1626057643
                        },
                        {
                            "name": "Animals",
                            "itemType": "Profile Background",
                            "cost": "500",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1435780/cluster/5",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/d621f08fcb9b35cb2bfb6a2e15afa3aff9a24607.jpg"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/d621f08fcb9b35cb2bfb6a2e15afa3aff9a24607.jpg",
+                           "createdAt": 1611223060,
+                           "updatedAt": 1626057643
                        }
                    ],
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1435780"
@@ -328,7 +336,9 @@ describe('Utils unit tests', () => {
                            "itemType": "Special Profile",
                            "cost": "5000",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1846860/cluster/1",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1846860/32161169b3224ac783dec362027afeff7b7607c2.jpg"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1846860/32161169b3224ac783dec362027afeff7b7607c2.jpg",
+                           "createdAt": 1641234579,
+                           "updatedAt": 1641419301
                        }
                    ],
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1846860"
@@ -340,29 +350,28 @@ describe('Utils unit tests', () => {
                            "itemType": "Mini-Profile",
                            "cost": "2000",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1263950/cluster/4",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1263950/b60767651d441a44fbcb1cc9d7236fcad31c36a8.mp4"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1263950/b60767651d441a44fbcb1cc9d7236fcad31c36a8.mp4",
+                           "createdAt": 1600898758,
+                           "updatedAt": 1620665370
                        },
                        {
                            "name": "Neon",
                            "itemType": "Avatar Frame",
                            "cost": "2000",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1263950/cluster/3",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1263950/175875a819256fdeb4a2f4bf1b124afba6c3e2e3.png"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1263950/175875a819256fdeb4a2f4bf1b124afba6c3e2e3.png",
+                           "createdAt": 1600898758,
+                           "updatedAt": 1620665370
                        },
                        {
                            "name": "Entering VR",
                            "itemType": "Animated Avatar",
                            "cost": "3000",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1263950/cluster/2",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1263950/4e0f9df2a984e2208844614afdfb59c8f903b7a6.gif"
-                       },
-                       {
-                           "name": "",
-                           "itemType": "",
-                           "cost": "1000",
-                           "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1263950/cluster/",
-                           "imageUrl": "",
-                       },
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1263950/4e0f9df2a984e2208844614afdfb59c8f903b7a6.gif",
+                           "createdAt": 1600898758,
+                           "updatedAt": 1620665370
+                       }
                    ],
                    "name": "The Debut Collection",
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1263950",
@@ -375,7 +384,9 @@ describe('Utils unit tests', () => {
                            "itemType": "Steam Deck Keyboard",
                            "cost": "5000",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1675200/cluster/8",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1675200/5dd1c85d418897b9a59995dfda68e4d74afc8731.png"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1675200/5dd1c85d418897b9a59995dfda68e4d74afc8731.png",
+                           "createdAt": 1647055151,
+                           "updatedAt": 1647056882
                        }
                    ],
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1675200"
@@ -388,7 +399,9 @@ describe('Utils unit tests', () => {
                            "itemType": "Chat Effect",
                            "cost": "1500",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/c/chateffects",
-                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1195690/e0086370cd28c29e0fff147942c2429259e3aa8a.png"
+                           "imageUrl": "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1195690/e0086370cd28c29e0fff147942c2429259e3aa8a.png",
+                           "createdAt": 1577115502,
+                           "updatedAt": 1612915098
                        }
                    ],
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/1195690"
@@ -402,6 +415,8 @@ describe('Utils unit tests', () => {
                            "itemType": "Steam Startup Movie",
                            "name": "OG Big Picture",
                            "pointsShopUrl": "https://store.steampowered.com/points/shop/app/756/cluster/9",
+                           "createdAt": 1678998474,
+                           "updatedAt": 1678998489
                        },
                    ],
                    "pointsShopUrl": "https://store.steampowered.com/points/shop/app/756",
@@ -409,7 +424,7 @@ describe('Utils unit tests', () => {
            };
 
            const config = getConfigData(responseData, 'https://api.steampowered.com?count=100', 10);
-           processConfigData(axios, config).then(data => {
+           return processConfigData(axios, config).then(data => {
                expect(data).toEqual(result);
            });
         });
@@ -487,7 +502,7 @@ describe('Utils (alternate implementation) unit tests', () => {
                 }
             };
 
-            processConfigDataRecursive(axios, {}, config, 'https://api.steampowered.com?', '').then(data => {
+            return processConfigDataRecursive(axios, {}, config, 'https://api.steampowered.com?', '').then(data => {
                 expect(data).toEqual({
                     '1435780': {
                         'name': 'Farm Frenzy Refreshed',
@@ -498,7 +513,9 @@ describe('Utils (alternate implementation) unit tests', () => {
                                 'itemType': 'Animated Sticker',
                                 'cost': '1000',
                                 'pointsShopUrl': 'https://store.steampowered.com/points/shop/app/1435780/cluster/6',
-                                'imageUrl': 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/e331c234f9c241118eff464a4a575da99625af91.png'
+                                'imageUrl': 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/e331c234f9c241118eff464a4a575da99625af91.png',
+                                'createdAt': 1625205994,
+                                'updatedAt': 1626057643
                             }
                         ]
                     }
@@ -529,7 +546,7 @@ describe('Utils (alternate implementation) unit tests', () => {
                 'app': {}
             };
 
-            processConfigDataRecursive(axios, {}, config, 'https://api.steampowered.com?', '').then(data => {
+            return processConfigDataRecursive(axios, {}, config, 'https://api.steampowered.com?', '').then(data => {
                 expect(data).toEqual({
                     '1435780': {
                         'name': '1435780',
@@ -540,7 +557,9 @@ describe('Utils (alternate implementation) unit tests', () => {
                                 'itemType': 'Animated Sticker',
                                 'cost': '1000',
                                 'pointsShopUrl': 'https://store.steampowered.com/points/shop/app/1435780/cluster/6',
-                                'imageUrl': 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/e331c234f9c241118eff464a4a575da99625af91.png'
+                                'imageUrl': 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/1435780/e331c234f9c241118eff464a4a575da99625af91.png',
+                                'createdAt': 1625205994,
+                                'updatedAt': 1626057643
                             }
                         ]
                     }
