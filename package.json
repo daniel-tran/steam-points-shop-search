@@ -5,8 +5,9 @@
   "main": "src/generate-search-data.ts",
   "scripts": {
     "empty-data": "echo var APPDATA = {}; > docs/data.js",
-    "start": "npm run empty-data && ts-node src/generate-search-data.ts",
-    "start-recursive": "ts-node src/generate-search-data-recursive.ts",
+    "start": "ts-node src/server.ts",
+    "refresh-data": "ts-node src/generate-search-data.ts",
+    "refresh-data-recursive": "ts-node src/generate-search-data-recursive.ts",
     "test": "jest"
   },
   "keywords": [

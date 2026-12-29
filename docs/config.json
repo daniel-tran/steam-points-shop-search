@@ -1,0 +1,7 @@
+{
+  "loadImages": true,
+  "enableServerModeAdminRefresh": true,
+  "port": 3000,
+  "concurrency": 5,
+  "requestsPerSecond": 2
+}

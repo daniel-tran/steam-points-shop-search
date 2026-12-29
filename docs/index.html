@@ -2,58 +2,932 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <title>Steam Points Shop Search</title>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.png">
+    <!-- See https://cdnjs.com/libraries/bulma -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/1.0.4/css/bulma.min.css" integrity="sha512-yh2RE0wZCVZeysGiqTwDTO/dKelCbS9bP2L94UvOFtl/FKXcNAje3Y2oBg/ZMZ3LS1sicYk4dYVGtDex75fvvA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <style>
         body {
-            position: relative;
+            display: flex;
+            flex-direction: column;
             min-height: 100vh;
+            overflow-x: clip;
         }
 
-        footer {
-            position: absolute;
-            bottom: 0%;
-            width: 100%;
-            height: 2.5rem;
+        html.theme-light,
+        html[data-theme="light"] {
+            --bulma-primary-h: 171deg;
+            --bulma-primary-s: 100%;
+            --bulma-primary-l: 25%;
+            --bulma-primary-invert-l: 100%;
+            --bulma-primary-on-scheme-l: 25%;
+        }
+
+        .page-main {
+            flex: 1 0 auto;
+        }
+
+        footer.footer {
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+            padding: 0.6rem 1rem;
+            font-size: 0.78rem;
+            line-height: 1.35;
+            background-color: var(--bulma-scheme-main);
+            border-top: 1px solid var(--bulma-border);
+        }
+
+        footer.footer .content p {
+            margin-bottom: 0.15rem;
+        }
+
+        footer.footer .content p:last-child {
+            margin-bottom: 0;
         }
 
         #searchResultsTable,
-        #searchValidationError {
+        #searchValidationError,
+        #fileProtocolWarning,
+        #adminRefreshPanel,
+        #adminRefreshPopover,
+        #refreshStatusBox,
+        #resultsBarTop,
+        #resultsBarBottom {
             display: none;
         }
+
+        #adminRefreshPanel {
+            position: relative;
+        }
+
+        #adminRefreshPopover {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 0.5rem);
+            width: min(22rem, calc(100vw - 2rem));
+            max-width: calc(100vw - 2rem);
+            z-index: 30;
+            text-align: left;
+        }
+
+        #adminRefreshPopover.is-open {
+            display: block;
+        }
+
+        #scrollToTopButton {
+            position: fixed;
+            top: 0.75rem;
+            right: 0.75rem;
+            z-index: 25;
+            display: none;
+            width: 2rem;
+            height: 2rem;
+            padding: 0;
+            background-color: var(--bulma-scheme-main);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+        }
+
+        #scrollToTopButton.is-visible {
+            display: inline-flex;
+        }
+
+        #searchResultsTable.view-grid.is-visible {
+            display: block !important;
+            width: 100%;
+            background: transparent;
+        }
+
+        #searchResultsTable.view-grid thead {
+            display: none;
+        }
+
+        #searchResultsTable.view-grid tbody {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+            gap: 1rem;
+        }
+
+        #searchResultsTable.view-grid tbody tr {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--bulma-border);
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            background-color: var(--bulma-scheme-main-bis, var(--bulma-scheme-main));
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        #searchResultsTable.view-grid tbody tr:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.14);
+        }
+
+        #searchResultsTable.view-grid tbody td {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 0.75rem;
+            border: none;
+            padding: 0.28rem 0;
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        #searchResultsTable.view-grid tbody td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.78rem;
+            color: var(--bulma-text-weak, #7a7a7a);
+            text-align: left;
+            flex-shrink: 0;
+        }
+
+        #searchResultsTable.view-grid td:nth-child(2) {
+            order: -1;
+            justify-content: center;
+            align-items: center;
+            min-height: 112px;
+            padding: 0.25rem 0 0.75rem;
+            margin-bottom: 0.5rem;
+            border-bottom: 1px solid var(--bulma-border-weak, var(--bulma-border));
+        }
+
+        #searchResultsTable.view-grid td:nth-child(2)::before {
+            display: none;
+        }
+
+        #searchResultsTable.view-grid td:nth-child(6) {
+            margin-top: auto;
+            padding-top: 0.5rem;
+        }
+
+        #searchResultsTable.view-table.is-visible {
+            display: table;
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        #searchResultsTable.view-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: var(--bulma-table-background-color, var(--bulma-scheme-main));
+            box-shadow: inset 0 -2px 0 var(--bulma-border);
+        }
+
+        #searchResultsTable.view-table th:nth-child(2),
+        #searchResultsTable.view-table td:nth-child(2) {
+            min-width: 260px;
+            vertical-align: top;
+        }
+
+        #searchResultsTable td:nth-child(6) a {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 768px) {
+            #resultsTableWrapper.is-table-scroll {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+        }
+
+        .result-media {
+            width: auto;
+            height: auto;
+            max-width: min(244px, 100%);
+            max-height: 244px;
+            min-height: 48px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .bundle-fan {
+            position: relative;
+            width: min(244px, 100%);
+            height: 104px;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .bundle-fan-card {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            min-height: 0;
+            object-fit: cover;
+            border-radius: 6px;
+            left: 50%;
+            top: 8px;
+            margin-left: -32px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            background-color: var(--bulma-scheme-main-bis, #1b2838);
+            transform-origin: center 140%;
+            transform: translateX(var(--fan-x, 0px)) translateY(var(--fan-y, 0px)) rotate(var(--fan-rot, 0deg));
+            transition: transform 0.18s ease;
+        }
+
+        .bundle-fan:hover .bundle-fan-card {
+            transform: translateX(calc(var(--fan-x, 0px) * 1.12)) translateY(calc(var(--fan-y, 0px) - 3px)) rotate(calc(var(--fan-rot, 0deg) * 1.1));
+        }
+
+        .search-controls-label {
+            white-space: nowrap;
+        }
+
+        .select select {
+            -webkit-appearance: none;
+            appearance: none;
+            overflow: hidden;
+        }
+
+        .select select::picker-icon {
+            display: none;
+        }
+
+        .search-bar-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .search-bar-row #searchInput {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .search-bar-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 480px) {
+            .search-bar-row {
+                flex-wrap: wrap;
+            }
+
+            .search-bar-row #searchInput {
+                flex: 1 1 100%;
+            }
+
+            .search-bar-actions {
+                width: 100%;
+            }
+
+            .search-bar-actions #searchButton {
+                flex: 1 1 auto;
+            }
+        }
     </style>
-    <!-- See https://cdnjs.com/libraries/bulma -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/1.0.4/css/bulma.min.css" integrity="sha512-yh2RE0wZCVZeysGiqTwDTO/dKelCbS9bP2L94UvOFtl/FKXcNAje3Y2oBg/ZMZ3LS1sicYk4dYVGtDex75fvvA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <script>
-        function getSearchResults(searchText, searchMode, sortByProperty, orderMode) {
+        const CONFIG = {
+            loadImages: false,
+            enableServerModeAdminRefresh: false
+        };
+
+        let refreshEventSource = null;
+        let refreshPollTimer = null;
+        let wasRefreshRunning = false;
+
+        function formatDuration(ms) {
+            if (typeof ms !== "number" || !isFinite(ms) || ms < 0) {
+                return "calculating...";
+            }
+            const totalSeconds = Math.ceil(ms / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            if (hours > 0) {
+                return `${hours}h ${minutes}m ${seconds}s`;
+            }
+            if (minutes > 0) {
+                return `${minutes}m ${seconds}s`;
+            }
+            return `${seconds}s`;
+        }
+
+        function applyAdminRefreshVisibility() {
+            const panel = document.getElementById("adminRefreshPanel");
+            if (panel) {
+                panel.style.display = CONFIG.enableServerModeAdminRefresh ? "inline-block" : "none";
+            }
+        }
+
+        function toggleAdminRefreshPopover(forceState) {
+            const popover = document.getElementById("adminRefreshPopover");
+            const toggleButton = document.getElementById("adminRefreshToggleButton");
+            if (!popover) {
+                return;
+            }
+            const shouldOpen = typeof forceState === "boolean" ? forceState : !popover.classList.contains("is-open");
+            popover.classList.toggle("is-open", shouldOpen);
+            if (toggleButton) {
+                toggleButton.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+            }
+        }
+
+        document.addEventListener("click", function(event) {
+            const panel = document.getElementById("adminRefreshPanel");
+            const popover = document.getElementById("adminRefreshPopover");
+            if (panel && popover && popover.classList.contains("is-open") && !panel.contains(event.target)) {
+                toggleAdminRefreshPopover(false);
+            }
+        });
+
+        document.addEventListener("keydown", function(event) {
+            if (event.key === "Escape") {
+                toggleAdminRefreshPopover(false);
+            }
+        });
+
+        function updateRefreshStatusUI(status) {
+            const statusBox = document.getElementById("refreshStatusBox");
+            const progressBar = document.getElementById("refreshProgressBar");
+            const messageEl = document.getElementById("refreshStatusMessage");
+            const detailsEl = document.getElementById("refreshStatusDetails");
+            const button = document.getElementById("refreshDataButton");
+            const toggleButton = document.getElementById("adminRefreshToggleButton");
+
+            if (!statusBox || !progressBar || !messageEl || !detailsEl || !button) {
+                return;
+            }
+
+            if (status.phase === "idle" && !status.running) {
+                button.disabled = false;
+                button.classList.remove("is-loading");
+                if (toggleButton) {
+                    toggleButton.classList.remove("is-loading");
+                }
+                return;
+            }
+
+            statusBox.style.display = "block";
+            progressBar.value = typeof status.percent === "number" ? status.percent : 0;
+            messageEl.innerText = `[${(status.percent ?? 0).toFixed(1)}%] ${status.message}`;
+
+            const detailParts = [];
+            if (status.pagesTotal > 0) {
+                detailParts.push(`Pages: ${status.pagesCompleted}/${status.pagesTotal}`);
+            }
+            if (status.batchesTotal > 0) {
+                detailParts.push(`Batches: ${status.batchesCompleted}/${status.batchesTotal}`);
+            }
+            if (status.itemsCollected > 0) {
+                detailParts.push(`Items: ${status.itemsCollected.toLocaleString()}`);
+            }
+            if (status.failedBatches > 0) {
+                detailParts.push(`Failed: ${status.failedBatches}`);
+            }
+            if (status.elapsedMs > 0) {
+                detailParts.push(`Elapsed: ${formatDuration(status.elapsedMs)}`);
+            }
+            if (status.running && status.etaMs !== null && status.etaMs !== undefined) {
+                detailParts.push(`ETA: ~${formatDuration(status.etaMs)}`);
+            }
+            detailsEl.innerText = detailParts.join(" | ");
+
+            button.disabled = Boolean(status.running);
+            if (status.running) {
+                button.classList.add("is-loading");
+                if (toggleButton) {
+                    toggleButton.classList.add("is-loading");
+                }
+                wasRefreshRunning = true;
+            } else {
+                button.classList.remove("is-loading");
+                if (toggleButton) {
+                    toggleButton.classList.remove("is-loading");
+                }
+                if (wasRefreshRunning && status.phase === "completed") {
+                    wasRefreshRunning = false;
+                    reloadCatalogData();
+                } else {
+                    wasRefreshRunning = false;
+                }
+                stopRefreshStream();
+            }
+        }
+
+        function reloadCatalogData() {
+            const script = document.createElement("script");
+            script.type = "text/javascript";
+            script.src = `data.js?t=${Date.now()}`;
+            document.body.appendChild(script);
+        }
+
+        function stopRefreshStream() {
+            if (refreshEventSource) {
+                refreshEventSource.close();
+                refreshEventSource = null;
+            }
+            if (refreshPollTimer) {
+                clearInterval(refreshPollTimer);
+                refreshPollTimer = null;
+            }
+        }
+
+        function startRefreshStream() {
+            stopRefreshStream();
+            if (typeof EventSource === "function") {
+                refreshEventSource = new EventSource("/api/refresh/events");
+                refreshEventSource.onmessage = function(event) {
+                    try {
+                        updateRefreshStatusUI(JSON.parse(event.data));
+                    } catch (err) {
+                        // Ignore malformed SSE messages
+                    }
+                };
+                refreshEventSource.onerror = function() {
+                    if (refreshEventSource) {
+                        refreshEventSource.close();
+                        refreshEventSource = null;
+                    }
+                    startRefreshPolling();
+                };
+            } else {
+                startRefreshPolling();
+            }
+        }
+
+        function startRefreshPolling() {
+            if (refreshPollTimer || typeof fetch !== "function") {
+                return;
+            }
+            refreshPollTimer = setInterval(async function() {
+                try {
+                    const res = await fetch("/api/refresh/status");
+                    if (res.ok) {
+                        updateRefreshStatusUI(await res.json());
+                    }
+                } catch (err) {
+                    // Keep polling until server responds or stream is stopped
+                }
+            }, 1000);
+        }
+
+        function isStaticGitHubPagesHost() {
+            return Boolean(window.location && /\.github\.io$/i.test(window.location.hostname));
+        }
+
+        async function syncInitialRefreshStatus() {
+            if (!CONFIG.enableServerModeAdminRefresh || typeof fetch !== "function") {
+                applyAdminRefreshVisibility();
+                return;
+            }
+            if (isStaticGitHubPagesHost()) {
+                console.info('Running in client-only mode: "enableServerModeAdminRefresh" requires the local server ("npm start") and has been disabled.');
+                CONFIG.enableServerModeAdminRefresh = false;
+                applyAdminRefreshVisibility();
+                return;
+            }
+            try {
+                const response = await fetch("/api/refresh/status");
+                if (response.ok) {
+                    const status = await response.json();
+                    if (status && typeof status.phase === "string") {
+                        applyAdminRefreshVisibility();
+                        updateRefreshStatusUI(status);
+                        if (status.running) {
+                            startRefreshStream();
+                        }
+                        return;
+                    }
+                }
+            } catch (err) {
+                // Static hosting without local server
+            }
+            // Local refresh server is not running; ignore enableServerModeAdminRefresh
+            console.info('Running in client-only mode: "enableServerModeAdminRefresh" requires the local server ("npm start") and has been disabled.');
+            CONFIG.enableServerModeAdminRefresh = false;
+            applyAdminRefreshVisibility();
+        }
+
+        async function startDataRefresh() {
+            if (!CONFIG.enableServerModeAdminRefresh || typeof fetch !== "function") {
+                return;
+            }
+            const statusBox = document.getElementById("refreshStatusBox");
+            const messageEl = document.getElementById("refreshStatusMessage");
+            const detailsEl = document.getElementById("refreshStatusDetails");
+            const button = document.getElementById("refreshDataButton");
+
+            button.disabled = true;
+            button.classList.add("is-loading");
+            statusBox.style.display = "block";
+            messageEl.innerText = "Starting data refresh...";
+            detailsEl.innerText = "";
+
+            try {
+                const response = await fetch("/api/refresh", { method: "POST" });
+                const payload = await response.json().catch(() => ({}));
+                if (response.status === 202 || response.status === 409) {
+                    if (payload.status) {
+                        updateRefreshStatusUI(payload.status);
+                    }
+                    startRefreshStream();
+                } else {
+                    button.disabled = false;
+                    button.classList.remove("is-loading");
+                    messageEl.innerText = payload.error || `Unable to start refresh (HTTP ${response.status}). Make sure you are running the local server via "npm start".`;
+                }
+            } catch (err) {
+                button.disabled = false;
+                button.classList.remove("is-loading");
+                messageEl.innerText = 'Unable to reach refresh API. Run the app with "npm start" to use Admin Refresh.';
+            }
+        }
+
+        async function loadConfig() {
+            if (window.location && window.location.protocol === "file:") {
+                const warning = document.getElementById("fileProtocolWarning");
+                if (warning) {
+                    warning.style.display = "block";
+                }
+                applyAdminRefreshVisibility();
+                return CONFIG;
+            }
+            if (typeof fetch !== "function") {
+                applyAdminRefreshVisibility();
+                return CONFIG;
+            }
+            try {
+                const response = await fetch("config.json");
+                if (response.ok) {
+                    const config = await response.json();
+                    if (config && typeof config.loadImages === "boolean") {
+                        CONFIG.loadImages = config.loadImages;
+                    }
+                    if (config && typeof config.enableServerModeAdminRefresh === "boolean") {
+                        CONFIG.enableServerModeAdminRefresh = config.enableServerModeAdminRefresh;
+                    }
+                }
+            } catch (error) {
+                // Fall back to default CONFIG when config.json is absent or cannot be fetched
+            }
+            if (CONFIG.enableServerModeAdminRefresh) {
+                await syncInitialRefreshStatus();
+            } else {
+                applyAdminRefreshVisibility();
+            }
+            return CONFIG;
+        }
+
+        const SEARCH_STATE_STORAGE_KEY = "steamPointsSearchState";
+
+        function saveSearchState(hasSearched) {
+            try {
+                if (!window.sessionStorage) {
+                    return;
+                }
+                const state = {
+                    searchInput: document.getElementById("searchInput")?.value ?? "",
+                    searchMode: document.getElementById("searchMode")?.value ?? "itemName",
+                    typeFilter: document.getElementById("typeFilter")?.value ?? "",
+                    sortMode: document.getElementById("sortMode")?.value ?? "itemName",
+                    orderMode: document.getElementById("orderMode")?.value ?? "ascending",
+                    hasSearched: Boolean(hasSearched)
+                };
+                window.sessionStorage.setItem(SEARCH_STATE_STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                // Ignore storage access errors
+            }
+        }
+
+        function setSelectValueIfValid(selectId, value) {
+            const select = document.getElementById(selectId);
+            if (!select || typeof value !== "string") {
+                return;
+            }
+            const hasOption = Array.from(select.options).some(function(opt) {
+                return opt.value === value;
+            });
+            if (hasOption) {
+                select.value = value;
+            }
+        }
+
+        function restoreSearchState() {
+            const input = document.getElementById("searchInput");
+            try {
+                if (window.sessionStorage) {
+                    const raw = window.sessionStorage.getItem(SEARCH_STATE_STORAGE_KEY);
+                    if (raw) {
+                        const state = JSON.parse(raw);
+                        if (state && typeof state === "object") {
+                            if (input && typeof state.searchInput === "string") {
+                                input.value = state.searchInput;
+                            }
+                            setSelectValueIfValid("searchMode", state.searchMode);
+                            setSelectValueIfValid("typeFilter", state.typeFilter);
+                            setSelectValueIfValid("sortMode", state.sortMode);
+                            setSelectValueIfValid("orderMode", state.orderMode);
+                        }
+                    }
+                }
+            } catch (err) {
+                // Ignore malformed or inaccessible sessionStorage
+            }
+
+            if (typeof APPDATA !== "undefined") {
+                const value = input ? input.value : "";
+                const trimmedLength = value.trim().length;
+                if (trimmedLength === 0 || (trimmedLength >= 2 && trimmedLength <= 255)) {
+                    searchForItem(value);
+                }
+            }
+        }
+
+        function updateProjectRepoLink() {
+            const link = document.getElementById("projectRepoLink");
+            if (!link || !window.location) {
+                return;
+            }
+            const hostMatch = window.location.hostname.match(/^([^.]+)\.github\.io$/i);
+            if (!hostMatch) {
+                return;
+            }
+            const owner = hostMatch[1];
+            const pathParts = window.location.pathname.split("/").filter(Boolean);
+            const repo = pathParts.length > 0 ? pathParts[0] : `${owner}.github.io`;
+            link.setAttribute("href", `https://github.com/${owner}/${repo}`);
+        }
+
+        function updateScrollToTopVisibility() {
+            const btn = document.getElementById("scrollToTopButton");
+            if (!btn) {
+                return;
+            }
+            const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+            btn.classList.toggle("is-visible", scrollTop > 120);
+        }
+
+        function scrollToTop() {
+            if (typeof window.scrollTo === "function") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+        }
+
+        window.addEventListener("scroll", updateScrollToTopVisibility, { passive: true });
+
+        window.addEventListener("DOMContentLoaded", async function() {
+            initTheme();
+            initViewMode();
+            updateProjectRepoLink();
+            updateScrollToTopVisibility();
+            await loadConfig();
+            restoreSearchState();
+        });
+
+        let mediaObserver = null;
+        let autoPaginateObserver = null;
+
+        function observeLazyMedia(elements, reset = true) {
+            if (typeof IntersectionObserver !== "function") {
+                return;
+            }
+            if (reset || !mediaObserver) {
+                if (mediaObserver) {
+                    mediaObserver.disconnect();
+                }
+                mediaObserver = new IntersectionObserver(function(entries, observer) {
+                    entries.forEach(function(entry) {
+                        if (!entry.isIntersecting) {
+                            return;
+                        }
+                        const el = entry.target;
+                        const dataSrc = el.getAttribute("data-src");
+                        if (dataSrc) {
+                            el.setAttribute("src", dataSrc);
+                            el.removeAttribute("data-src");
+                            if (el.tagName === "VIDEO" && typeof el.play === "function") {
+                                el.play().catch(() => {});
+                            }
+                        }
+                        observer.unobserve(el);
+                    });
+                }, { rootMargin: "0px" });
+            }
+
+            elements.forEach(function(el) {
+                mediaObserver.observe(el);
+            });
+        }
+
+        const STEAM_MEDIA_CDN_BASES = [
+            "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/items/",
+            "https://shared.fastly.steamstatic.com/community_assets/images/items/",
+            "https://cdn.fastly.steamstatic.com/steamcommunity/public/images/items/",
+            "https://shared.akamai.steamstatic.com/community_assets/images/items/"
+        ];
+
+        function getMediaFallbackUrls(url) {
+            if (!url) {
+                return [];
+            }
+            const matchedBase = STEAM_MEDIA_CDN_BASES.find(function(base) {
+                return url.startsWith(base);
+            });
+            if (!matchedBase) {
+                return [];
+            }
+            const relativePath = url.slice(matchedBase.length);
+            return STEAM_MEDIA_CDN_BASES
+                .filter(function(base) { return base !== matchedBase; })
+                .map(function(base) { return base + relativePath; });
+        }
+
+        function handleMediaError(el) {
+            const currentSrc = el.getAttribute("src") || "";
+            const originalUrl = el.getAttribute("data-original-url") || currentSrc;
+            const fallbacks = getMediaFallbackUrls(originalUrl);
+            const nextIndex = parseInt(el.getAttribute("data-fallback-index") || "0", 10);
+
+            if (nextIndex < fallbacks.length) {
+                const nextUrl = fallbacks[nextIndex];
+                el.setAttribute("data-fallback-index", String(nextIndex + 1));
+                el.setAttribute("src", nextUrl);
+                if (!el.classList.contains("bundle-fan-card") && el.parentElement && el.parentElement.tagName === "A") {
+                    el.parentElement.setAttribute("href", nextUrl);
+                }
+                if (el.tagName === "VIDEO" && typeof el.play === "function") {
+                    el.play().catch(() => {});
+                }
+                return;
+            }
+
+            // All CDN fallbacks failed
+            if (el.classList.contains("bundle-fan-card")) {
+                el.style.display = "none";
+                const fan = el.parentElement;
+                if (fan) {
+                    const remainingVisible = fan.querySelectorAll(".bundle-fan-card:not([style*='display: none'])");
+                    if (remainingVisible.length === 0) {
+                        const fallbackPageUrl = el.getAttribute("data-shop-url") || originalUrl;
+                        const label = el.getAttribute("data-item-name") || "item";
+                        fan.setAttribute("href", fallbackPageUrl);
+                        fan.classList.remove("bundle-fan");
+                        fan.textContent = `View "${label}"`;
+                    }
+                }
+                return;
+            }
+
+            const fallbackPageUrl = el.getAttribute("data-shop-url") || originalUrl;
+            const label = el.getAttribute("data-item-name") || "item";
+            if (el.parentElement && el.parentElement.tagName === "A") {
+                el.parentElement.setAttribute("href", fallbackPageUrl);
+                el.parentElement.textContent = `View "${label}"`;
+            }
+        }
+
+        function getBundlePreviewUrls(appId, appItems, maxCount = 5) {
+            const seen = new Set();
+            const imageUrls = [];
+            const videoUrls = [];
+
+            for (let i = 0; i < appItems.length; i++) {
+                const url = appItems[i].imageUrl;
+                if (!url || url.length === 0 || /\/(undefined|null)$/.test(url) || seen.has(url)) {
+                    continue;
+                }
+                seen.add(url);
+                if (/\.(mp4|webm)(\?.*)?$/i.test(url)) {
+                    videoUrls.push(url);
+                } else {
+                    imageUrls.push(url);
+                }
+            }
+
+            if (imageUrls.length > 0) {
+                return imageUrls.slice(0, maxCount);
+            }
+            if (videoUrls.length > 0) {
+                return videoUrls.slice(0, 1);
+            }
+            return appId ? [`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`] : [];
+        }
+
+        function renderBundleFan(urls, linkTarget, safeName) {
+            const useObserver = typeof IntersectionObserver === "function";
+            const count = urls.length;
+            const mid = (count - 1) / 2;
+
+            const cardsHtml = urls.map(function(url, idx) {
+                const offset = idx - mid;
+                const rot = (offset * 7).toFixed(1);
+                const x = (offset * 38).toFixed(1);
+                const y = (Math.abs(offset) * Math.abs(offset) * 3).toFixed(1);
+                const z = count - Math.round(Math.abs(offset));
+                const srcAttr = useObserver ? `data-src="${url}"` : `src="${url}"`;
+                const fallbackAttrs = `data-original-url="${url}" data-shop-url="${linkTarget}" data-item-name="${safeName}" onerror="handleMediaError(this)"`;
+                const styleAttr = `--fan-x: ${x}px; --fan-y: ${y}px; --fan-rot: ${rot}deg; z-index: ${z};`;
+                return `<img ${srcAttr} ${fallbackAttrs} alt="${safeName}" class="result-media bundle-fan-card" style="${styleAttr}" loading="lazy" decoding="async">`;
+            }).join("");
+
+            return `<a href="${linkTarget}" target="_blank" class="bundle-fan" title="View &quot;${safeName}&quot;">${cardsHtml}</a>`;
+        }
+
+        function renderItemMedia(item) {
+            let effectiveImageUrl = item.imageUrl;
+            let linkTarget = item.imageUrl;
+            const isMissingUrl = !effectiveImageUrl || effectiveImageUrl.length === 0 || /\/(undefined|null)$/.test(effectiveImageUrl);
+            const fallbackShopUrl = item.pointsShopUrlCluster || item.pointsShopUrlApp;
+            const displayName = item.itemName || item.itemType || "item";
+            const safeName = displayName.replace(/"/g, "&quot;");
+
+            if (isMissingUrl && item.itemType === "Item Bundle" && Array.isArray(item.bundlePreviewUrls) && item.bundlePreviewUrls.length > 0) {
+                if (!CONFIG.loadImages) {
+                    return `<a href="${fallbackShopUrl}" target="_blank">View "${displayName}"</a>`;
+                }
+                if (item.bundlePreviewUrls.length > 1) {
+                    return renderBundleFan(item.bundlePreviewUrls, fallbackShopUrl, safeName);
+                }
+                effectiveImageUrl = item.bundlePreviewUrls[0];
+                linkTarget = fallbackShopUrl;
+            }
+
+            const hasImageUrl = Boolean(
+                effectiveImageUrl &&
+                effectiveImageUrl.length > 0 &&
+                !/\/(undefined|null)$/.test(effectiveImageUrl)
+            );
+            if (!CONFIG.loadImages || !hasImageUrl) {
+                return `<a href="${hasImageUrl ? linkTarget : fallbackShopUrl}" target="_blank">View "${displayName}"</a>`;
+            }
+
+            const useObserver = typeof IntersectionObserver === "function";
+            const srcAttr = useObserver ? `data-src="${effectiveImageUrl}"` : `src="${effectiveImageUrl}"`;
+            const fallbackAttrs = `data-original-url="${effectiveImageUrl}" data-shop-url="${fallbackShopUrl}" data-item-name="${safeName}" onerror="handleMediaError(this)"`;
+
+            if (/\.(mp4|webm)(\?.*)?$/i.test(effectiveImageUrl)) {
+                return `<a href="${linkTarget}" target="_blank"><video ${srcAttr} ${fallbackAttrs} class="result-media" preload="none" autoplay loop muted playsinline></video></a>`;
+            }
+
+            return `<a href="${linkTarget}" target="_blank"><img ${srcAttr} ${fallbackAttrs} alt="${safeName}" class="result-media" loading="lazy" decoding="async"></a>`;
+        }
+
+        const RESULTS_PER_PAGE = 100;
+        let currentSearchResults = [];
+        let loadedCount = 0;
+
+        function getSearchResults(searchText, searchMode, sortByProperty, orderMode, itemTypeFilter = "") {
+            const normalizedSearch = (searchText ?? "").trim().length === 0 ? "" : searchText.toLowerCase();
             let result = [];
             Object.keys(APPDATA).forEach(function(key) {
                 for (let i = 0; i < APPDATA[key].items.length; i++) {
+                    const rawItem = APPDATA[key].items[i];
+                    const rawName = (rawItem.name ?? "").trim();
+                    const rawImageUrl = rawItem.imageUrl ?? "";
+                    const hasValidImageUrl = rawImageUrl.length > 0 && !/\/(undefined|null)$/.test(rawImageUrl);
+                    if (rawItem.itemType !== "Item Bundle" && rawName.length === 0 && !hasValidImageUrl) {
+                        continue;
+                    }
+                    if (itemTypeFilter && rawItem.itemType !== itemTypeFilter) {
+                        continue;
+                    }
                     let searchName = "";
                     if (searchMode == "itemName") {
                         // For some reason, some items don't have names but are still valid to purchase from the Points Shop
-                        searchName = APPDATA[key].items[i].name ?? "";
+                        searchName = rawItem.name ?? "";
                     } else if (searchMode == "appName") {
-                        searchName = APPDATA[key].name;
+                        searchName = APPDATA[key].name ?? "";
                     }
 
-                    if (searchName.toLowerCase().indexOf(searchText.toLowerCase()) >= 0) {
+                    if (normalizedSearch === "" || searchName.toLowerCase().indexOf(normalizedSearch) >= 0) {
                         result.push({
+                            "appId": key,
+                            "itemIndex": i,
                             "appName": APPDATA[key].name,
-                            "itemName": APPDATA[key].items[i].name,
-                            "itemType": APPDATA[key].items[i].itemType,
-                            "itemCost": APPDATA[key].items[i].cost,
+                            "itemName": rawItem.name ?? "",
+                            "itemType": rawItem.itemType ?? "",
+                            "itemCost": rawItem.cost,
                             "pointsShopUrlApp": APPDATA[key].pointsShopUrl,
-                            "pointsShopUrlCluster": APPDATA[key].items[i].pointsShopUrl,
-                            "imageUrl": APPDATA[key].items[i].imageUrl
+                            "pointsShopUrlCluster": rawItem.pointsShopUrl,
+                            "imageUrl": rawImageUrl,
+                            "bundlePreviewUrls": (!rawImageUrl && rawItem.itemType === "Item Bundle") ? getBundlePreviewUrls(key, APPDATA[key].items, 5) : [],
+                            "createdAt": rawItem.createdAt ?? 0,
+                            "updatedAt": rawItem.updatedAt ?? 0
                         });
                     }
                 }
             });
             result.sort(function(item1, item2) {
                 // Sort numerically, if the property to sort on can be converted to an integer
-                let item1Value = isNaN(item1[sortByProperty]) ? item1[sortByProperty].toLowerCase() : parseInt(item1[sortByProperty]);
-                let item2Value = isNaN(item2[sortByProperty]) ? item2[sortByProperty].toLowerCase() : parseInt(item2[sortByProperty]);
+                let raw1 = item1[sortByProperty] ?? "";
+                let raw2 = item2[sortByProperty] ?? "";
+                let item1Value = raw1 !== "" && !isNaN(raw1) ? parseInt(raw1) : String(raw1).toLowerCase();
+                let item2Value = raw2 !== "" && !isNaN(raw2) ? parseInt(raw2) : String(raw2).toLowerCase();
 
                 if (item1Value > item2Value) {
                     return 1;
@@ -68,33 +942,176 @@
             return result;
         }
 
-        function searchForItem(item) {
-            if (!item || item.trim().length < 2 || item.trim().length > 255) {
-                document.getElementById("searchValidationError").style.display = "block";
-                return;
+        function renderResultsBars() {
+            const totalResults = currentSearchResults.length;
+            const topBar = document.getElementById("resultsBarTop");
+            const topCount = document.getElementById("resultsCountTop");
+            const bottomBar = document.getElementById("resultsBarBottom");
+            const remaining = Math.max(0, totalResults - loadedCount);
+
+            if (topBar && topCount) {
+                topBar.style.display = "flex";
+                if (totalResults === 0) {
+                    topCount.textContent = "No results found.";
+                } else {
+                    topCount.textContent = `Showing 1–${loadedCount.toLocaleString()} of ${totalResults.toLocaleString()} result${totalResults === 1 ? "" : "s"}`;
+                }
             }
 
-            let results = getSearchResults(item, document.getElementById("searchMode").value, document.getElementById("sortMode").value, document.getElementById("orderMode").value);
-            for (let row = document.getElementById("searchResultsTable").rows.length - 1; row > 0; row--) {
-                document.getElementById("searchResultsTable").rows[row].remove();
+            if (bottomBar) {
+                if (totalResults === 0) {
+                    bottomBar.style.display = "none";
+                    bottomBar.innerHTML = "";
+                } else if (remaining > 0) {
+                    const nextBatchSize = Math.min(RESULTS_PER_PAGE, remaining);
+                    bottomBar.style.display = "flex";
+                    bottomBar.innerHTML = `
+                        <span class="is-size-7 has-text-grey">Showing ${loadedCount.toLocaleString()} of ${totalResults.toLocaleString()} results — scroll down to load more</span>
+                        <button type="button" id="loadMoreButton" class="button is-primary is-small is-rounded" onclick="loadNextPage()">Load Next ${nextBatchSize.toLocaleString()}</button>
+                    `;
+                } else {
+                    bottomBar.style.display = "flex";
+                    bottomBar.innerHTML = `<span class="is-size-7 has-text-grey">All ${totalResults.toLocaleString()} result${totalResults === 1 ? "" : "s"} loaded.</span>`;
+                }
             }
-            for (let r = 0; r < results.length; r++) {
-                let row = document.getElementById("searchResultsTable").insertRow(r + 1);
-                for (let c = 0; c < Object.keys(results[r]).length - 1; c++) {
+        }
+
+        function appendResultRows(items, resetMediaObserver) {
+            const table = document.getElementById("searchResultsTable");
+            const tbody = table.tBodies[0] || table;
+            const newMediaElements = [];
+
+            const columnLabels = ["Game", "Image/Video", "Item Name", "Item Type", "Cost", "Points Shop"];
+
+            for (let r = 0; r < items.length; r++) {
+                let row = tbody.insertRow();
+                row.setAttribute("data-app-id", String(items[r].appId ?? ""));
+                row.setAttribute("data-item-index", String(items[r].itemIndex ?? ""));
+                row.setAttribute("data-item-name", items[r].itemName ?? "");
+                row.setAttribute("data-item-type", items[r].itemType ?? "");
+                row.setAttribute("data-image-url", items[r].imageUrl ?? "");
+                for (let c = 0; c < 6; c++) {
                     let cell = row.insertCell(c);
+                    cell.setAttribute("data-label", columnLabels[c]);
                     switch(c) {
-                        case 0: cell.innerHTML = `<a href="${results[r].pointsShopUrlApp}" target="_blank">${results[r].appName}</a>`; break;
-                        case 1: cell.innerHTML = `<a href="${results[r].imageUrl.length > 0 ? results[r].imageUrl : results[r].pointsShopUrlApp}" target="_blank">View "${results[r].itemName}"</a>`; break;
-                        case 2: cell.innerText = results[r].itemName; break;
-                        case 3: cell.innerText = results[r].itemType; break;
-                        case 4: cell.innerText = getItemCost(results[r]); break;
-                        case 5: cell.innerHTML = `<a href="${results[r].pointsShopUrlCluster}" target="_blank">${results[r].pointsShopUrlCluster}</a>`; break;
+                        case 0: cell.innerHTML = `<a href="${items[r].pointsShopUrlApp}" target="_blank">${items[r].appName}</a>`; break;
+                        case 1:
+                            cell.innerHTML = renderItemMedia(items[r]);
+                            cell.querySelectorAll(".result-media[data-src]").forEach(function(el) {
+                                newMediaElements.push(el);
+                            });
+                            break;
+                        case 2: cell.innerText = items[r].itemName; break;
+                        case 3: cell.innerText = items[r].itemType; break;
+                        case 4: cell.innerText = getItemCost(items[r]); break;
+                        case 5: cell.innerHTML = `<a href="${items[r].pointsShopUrlCluster}" target="_blank" title="${items[r].pointsShopUrlCluster}">Open in Shop</a>`; break;
                         default: cell.innerText = "";
                     }
                 }
             }
-            document.getElementById("searchResultsTable").style.display = "block";
+            table.style.display = "table";
+            table.classList.add("is-visible");
+            observeLazyMedia(newMediaElements, resetMediaObserver);
+        }
+
+        function setupAutoPagination() {
+            if (autoPaginateObserver) {
+                autoPaginateObserver.disconnect();
+                autoPaginateObserver = null;
+            }
+            if (typeof IntersectionObserver !== "function" || loadedCount >= currentSearchResults.length) {
+                return;
+            }
+            const sentinel = document.getElementById("resultsBarBottom");
+            if (!sentinel) {
+                return;
+            }
+            autoPaginateObserver = new IntersectionObserver(function(entries) {
+                if (entries.some(function(entry) { return entry.isIntersecting; })) {
+                    loadNextPage();
+                }
+            }, { rootMargin: "200px" });
+            autoPaginateObserver.observe(sentinel);
+        }
+
+        function loadNextPage() {
+            if (loadedCount >= currentSearchResults.length) {
+                return;
+            }
+            const nextSlice = currentSearchResults.slice(loadedCount, loadedCount + RESULTS_PER_PAGE);
+            loadedCount += nextSlice.length;
+            appendResultRows(nextSlice, false);
+            renderResultsBars();
+            if (loadedCount >= currentSearchResults.length && autoPaginateObserver) {
+                autoPaginateObserver.disconnect();
+                autoPaginateObserver = null;
+            }
+        }
+
+        let searchDebounceTimer = null;
+
+        function onSearchInputChange() {
+            if (searchDebounceTimer) {
+                clearTimeout(searchDebounceTimer);
+            }
+            const value = document.getElementById("searchInput").value;
+            const trimmedLength = value.trim().length;
+            if (trimmedLength === 1) {
+                return;
+            }
+            searchDebounceTimer = setTimeout(function() {
+                searchDebounceTimer = null;
+                searchForItem(value);
+            }, 200);
+        }
+
+        function searchForItem(item) {
+            if (searchDebounceTimer) {
+                clearTimeout(searchDebounceTimer);
+                searchDebounceTimer = null;
+            }
+            const trimmed = (item ?? "").trim();
+            if (trimmed.length === 1 || trimmed.length > 255) {
+                document.getElementById("searchValidationError").style.display = "block";
+                return;
+            }
+
+            const typeFilterEl = document.getElementById("typeFilter");
+            const itemTypeFilter = typeFilterEl ? typeFilterEl.value : "";
+            currentSearchResults = getSearchResults(
+                item ?? "",
+                document.getElementById("searchMode").value,
+                document.getElementById("sortMode").value,
+                document.getElementById("orderMode").value,
+                itemTypeFilter
+            );
+
+            const table = document.getElementById("searchResultsTable");
+            for (let row = table.rows.length - 1; row > 0; row--) {
+                table.rows[row].remove();
+            }
+
+            const initialSlice = currentSearchResults.slice(0, RESULTS_PER_PAGE);
+            loadedCount = initialSlice.length;
+            appendResultRows(initialSlice, true);
+            renderResultsBars();
+            setupAutoPagination();
+            saveSearchState(true);
             document.getElementById("searchValidationError").style.display = "none";
+        }
+
+        function reapplySearchIfVisible() {
+            const table = document.getElementById("searchResultsTable");
+            const input = document.getElementById("searchInput");
+            const isVisible = Boolean(table && table.style.display !== "none" && table.style.display !== "");
+            if (isVisible && input) {
+                const trimmedLength = input.value.trim().length;
+                if (trimmedLength === 0 || (trimmedLength >= 2 && trimmedLength <= 255)) {
+                    searchForItem(input.value);
+                    return;
+                }
+            }
+            saveSearchState(isVisible);
         }
 
         function searchForItemUsingEnterKey() {
@@ -124,82 +1141,250 @@
             return "???"
         }
 
+        const SUN_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+        const MOON_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+        function applyTheme(theme) {
+            const htmlEl = document.documentElement;
+            const themeButton = document.getElementById("themeButton");
+            const isDark = theme === "dark";
+            htmlEl.className = isDark ? "theme-dark" : "theme-light";
+            htmlEl.setAttribute("data-theme", isDark ? "dark" : "light");
+            if (themeButton) {
+                themeButton.innerHTML = isDark ? MOON_ICON_SVG : SUN_ICON_SVG;
+                const label = isDark ? "Switch to light mode" : "Switch to dark mode";
+                themeButton.setAttribute("aria-label", label);
+                themeButton.setAttribute("title", label);
+            }
+        }
+
+        function initTheme() {
+            let savedTheme = null;
+            try {
+                savedTheme = window.localStorage ? window.localStorage.getItem("theme") : null;
+            } catch (err) {
+                // Ignore storage access errors
+            }
+            if (savedTheme === "dark" || savedTheme === "light") {
+                applyTheme(savedTheme);
+                return;
+            }
+            const mediaQuery = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+            applyTheme(mediaQuery && mediaQuery.matches ? "dark" : "light");
+            if (mediaQuery && typeof mediaQuery.addEventListener === "function") {
+                mediaQuery.addEventListener("change", function(event) {
+                    let stored = null;
+                    try {
+                        stored = window.localStorage ? window.localStorage.getItem("theme") : null;
+                    } catch (err) {
+                        // Ignore storage access errors
+                    }
+                    if (stored !== "dark" && stored !== "light") {
+                        applyTheme(event.matches ? "dark" : "light");
+                    }
+                });
+            }
+        }
+
+        const VIEW_MODE_STORAGE_KEY = "steamPointsViewMode";
+        const GRID_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>';
+        const TABLE_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="2" width="14" height="2.5" rx="0.8"/><rect x="1" y="6.75" width="14" height="2.5" rx="0.8"/><rect x="1" y="11.5" width="14" height="2.5" rx="0.8"/></svg>';
+
+        function applyViewMode(mode) {
+            const normalized = mode === "grid" ? "grid" : "table";
+            const table = document.getElementById("searchResultsTable");
+            const wrapper = document.getElementById("resultsTableWrapper");
+            const button = document.getElementById("viewModeButton");
+
+            if (table) {
+                table.classList.toggle("view-grid", normalized === "grid");
+                table.classList.toggle("view-table", normalized === "table");
+            }
+            if (wrapper) {
+                wrapper.classList.toggle("is-table-scroll", normalized === "table");
+            }
+            if (button) {
+                const isGrid = normalized === "grid";
+                button.innerHTML = isGrid ? TABLE_ICON_SVG : GRID_ICON_SVG;
+                const label = isGrid ? "Switch to table view" : "Switch to grid view";
+                button.setAttribute("aria-label", label);
+                button.setAttribute("title", label);
+            }
+        }
+
+        function initViewMode() {
+            let savedMode = "table";
+            try {
+                if (window.localStorage) {
+                    const stored = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+                    if (stored === "grid" || stored === "table") {
+                        savedMode = stored;
+                    }
+                }
+            } catch (err) {
+                // Ignore storage access errors
+            }
+            applyViewMode(savedMode);
+        }
+
+        function toggleViewMode() {
+            const table = document.getElementById("searchResultsTable");
+            const isCurrentlyTable = table && table.classList.contains("view-table");
+            const nextMode = isCurrentlyTable ? "grid" : "table";
+            applyViewMode(nextMode);
+            try {
+                if (window.localStorage) {
+                    window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
+                }
+            } catch (err) {
+                // Ignore storage access errors
+            }
+        }
+
         function changeTheme() {
-            if (document.getElementsByTagName("html")[0].classList.contains("theme-dark")) {
-                document.getElementsByTagName("html")[0].className = "";
-                document.getElementById("themeButton").innerText = "☀️";
-            } else {
-                document.getElementsByTagName("html")[0].className = "theme-dark";
-                document.getElementById("themeButton").innerText = "🌙";
+            const isCurrentlyDark = document.documentElement.classList.contains("theme-dark");
+            const nextTheme = isCurrentlyDark ? "light" : "dark";
+            applyTheme(nextTheme);
+            try {
+                if (window.localStorage) {
+                    window.localStorage.setItem("theme", nextTheme);
+                }
+            } catch (err) {
+                // Ignore storage access errors
             }
         }
     </script>
 </head>
 <body>
-    <div class="columns">
-        <div class="column is-half is-offset-one-quarter">
-            <div class="columns mt-2">
-                <div class="column is-three-fifths">
-                    <input type="text" id="searchInput" class="input is-rounded" placeholder="Enter search text, then press the Search button" maxlength="255" onkeyup="searchForItemUsingEnterKey()"/>
-                </div>
-                <div class="column is-two-fifths is-grouped">
-                    <button type="button" onclick="searchForItem(document.getElementById('searchInput').value)" class="button is-primary is-rounded">Search</button>
-                    <button type="button" id="themeButton" onclick="changeTheme()" class="button is-link is-rounded">☀️</button>
+    <button type="button" id="scrollToTopButton" onclick="scrollToTop()" class="button is-primary is-outlined is-small is-rounded" aria-label="Scroll to top" title="Scroll to top"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+    <main class="page-main">
+    <div class="columns is-centered px-4">
+        <div class="column is-10-tablet is-8-desktop is-6-widescreen">
+            <div id="fileProtocolWarning" class="notification is-warning is-light is-size-7 py-2 px-4 mt-2 mb-2">
+                <button type="button" class="delete is-small" aria-label="Dismiss warning" onclick="document.getElementById('fileProtocolWarning').style.display='none'"></button>
+                Opened directly via <code>file://</code>. Custom settings in <code>config.json</code> cannot be loaded in this mode—run <code>npm start</code> or serve the <code>docs/</code> folder over HTTP to use <code>config.json</code>.
+            </div>
+            <div class="search-bar-row">
+                <input type="text" id="searchInput" class="input is-primary is-rounded" placeholder="Search by item or game name..." maxlength="255" oninput="onSearchInputChange()" onkeyup="searchForItemUsingEnterKey()"/>
+                <div class="search-bar-actions">
+                    <button type="button" id="searchButton" onclick="searchForItem(document.getElementById('searchInput').value)" class="button is-primary is-rounded">Search</button>
+                    <button type="button" id="themeButton" onclick="changeTheme()" class="button is-primary is-outlined is-rounded" aria-label="Switch to dark mode" title="Switch to dark mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></button>
+                    <div id="adminRefreshPanel">
+                        <button type="button" id="adminRefreshToggleButton" onclick="toggleAdminRefreshPopover()" class="button is-primary is-outlined is-rounded" aria-haspopup="true" aria-expanded="false" aria-label="Admin: Refresh Catalog Data" title="Admin: Refresh Catalog Data"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></button>
+                        <div id="adminRefreshPopover" class="box">
+                            <div class="is-flex is-justify-content-space-between is-align-items-center">
+                                <strong>Admin: Catalog Data</strong>
+                                <button type="button" id="refreshDataButton" onclick="startDataRefresh()" class="button is-primary is-rounded is-small">Refresh Data</button>
+                            </div>
+                            <div id="refreshStatusBox" class="mt-3">
+                                <progress id="refreshProgressBar" class="progress is-primary is-small mb-2" value="0" max="100">0%</progress>
+                                <p id="refreshStatusMessage" class="is-size-7 has-text-weight-semibold"></p>
+                                <p id="refreshStatusDetails" class="is-size-7 has-text-grey"></p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <p id="searchValidationError" class="field help is-danger">Search text cannot be empty and must contain at least two non-whitespace characters. Search text cannot exceed 255 characters.</p>
-            <div class="columns">
-                <div class="column is-one-quarter">
-                    <label for="searchMode">Search by: </label>
-                    <div class="select is-primary is-rounded is-small">
-                        <select id="searchMode" name="searchMode">
-                            <option value="appName">Game</option>
-                            <option value="itemName" selected="selected">Item Name</option>
-                        </select>
+            <p id="searchValidationError" class="field help is-danger">Search text must be empty or contain at least two non-whitespace characters, and cannot exceed 255 characters.</p>
+            <div class="columns is-mobile is-multiline">
+                <div class="column is-6-mobile is-3-tablet">
+                    <div class="field">
+                        <label for="searchMode" class="label is-small search-controls-label">Search by</label>
+                        <div class="control">
+                            <div class="select is-primary is-rounded is-small is-fullwidth">
+                                <select id="searchMode" name="searchMode" onchange="reapplySearchIfVisible()">
+                                    <option value="appName">Game</option>
+                                    <option value="itemName" selected="selected">Item Name</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="column is-one-quarter">
-                    <label for="sortMode">Sort by: </label>
-                    <div class="select is-primary is-rounded is-small">
-                        <select id="sortMode" name="sortMode">
-                            <option value="appName">Game</option>
-                            <option value="itemName" selected="selected">Item Name</option>
-                            <option value="itemType">Item Type</option>
-                            <option value="itemCost">Cost</option>
-                        </select>
+                <div class="column is-6-mobile is-3-tablet">
+                    <div class="field">
+                        <label for="typeFilter" class="label is-small search-controls-label">Item Type</label>
+                        <div class="control">
+                            <div class="select is-primary is-rounded is-small is-fullwidth">
+                                <select id="typeFilter" name="typeFilter" onchange="reapplySearchIfVisible()">
+                                    <option value="" selected="selected">All Types</option>
+                                    <option value="Animated Avatar">Animated Avatar</option>
+                                    <option value="Animated Sticker">Animated Sticker</option>
+                                    <option value="Avatar Frame">Avatar Frame</option>
+                                    <option value="Chat Effect">Chat Effect</option>
+                                    <option value="Emoticon">Emoticon</option>
+                                    <option value="Item Bundle">Item Bundle</option>
+                                    <option value="Mini-Profile">Mini-Profile</option>
+                                    <option value="Profile Background">Profile Background</option>
+                                    <option value="Special Profile">Special Profile</option>
+                                    <option value="Steam Deck Keyboard">Steam Deck Keyboard</option>
+                                    <option value="Steam Startup Movie">Steam Startup Movie</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <div class="column is-one-quarter">
-                    <label for="orderMode">Sort Order: </label>
-                    <div class="select is-primary is-rounded is-small">
-                        <select id="orderMode" name="orderMode">
-                            <option value="ascending" selected="selected">Ascending</option>
-                            <option value="descending">Descending</option>
-                        </select>
+                <div class="column is-6-mobile is-3-tablet">
+                    <div class="field">
+                        <label for="sortMode" class="label is-small search-controls-label">Sort by</label>
+                        <div class="control">
+                            <div class="select is-primary is-rounded is-small is-fullwidth">
+                                <select id="sortMode" name="sortMode" onchange="reapplySearchIfVisible()">
+                                    <option value="appName">Game</option>
+                                    <option value="itemName" selected="selected">Item Name</option>
+                                    <option value="itemType">Item Type</option>
+                                    <option value="itemCost">Cost</option>
+                                    <option value="createdAt">Date Created</option>
+                                    <option value="updatedAt">Date Updated</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-6-mobile is-3-tablet">
+                    <div class="field">
+                        <label for="orderMode" class="label is-small search-controls-label">Sort Order</label>
+                        <div class="control">
+                            <div class="select is-primary is-rounded is-small is-fullwidth">
+                                <select id="orderMode" name="orderMode" onchange="reapplySearchIfVisible()">
+                                    <option value="ascending" selected="selected">Ascending</option>
+                                    <option value="descending">Descending</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-    <div class="columns">
-        <!-- Bottom padding to ensure the last item isn't hidden behind the footer -->
-        <div class="column is-three-fifths is-offset-one-fifth table-container" style="padding-bottom: 10rem;">
-            <table id="searchResultsTable" class="table is-hoverable">
-              <tr>
-                <th>Game</th>
-                <th>Image/Video</th>
-                <th>Item Name</th>
-                <th>Item Type</th>
-                <th>Cost</th>
-                <th>Points Shop URL</th>
-              </tr>
-            </table>
+    <div class="columns is-centered px-4">
+        <div class="column is-11-tablet is-11-desktop is-10-widescreen pb-6">
+            <div id="resultsBarTop" class="is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mb-3" style="gap: 0.5rem;">
+                <span id="resultsCountTop" class="is-size-7 has-text-grey"></span>
+                <button type="button" id="viewModeButton" onclick="toggleViewMode()" class="button is-primary is-outlined is-small is-rounded" aria-label="Switch to grid view" title="Switch to grid view"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button>
+            </div>
+            <div id="resultsTableWrapper" class="is-table-scroll">
+                <table id="searchResultsTable" class="table is-hoverable is-fullwidth view-table">
+                  <thead>
+                    <tr>
+                      <th>Game</th>
+                      <th>Image/Video</th>
+                      <th>Item Name</th>
+                      <th>Item Type</th>
+                      <th>Cost</th>
+                      <th>Points Shop</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+            </div>
+            <div id="resultsBarBottom" class="is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mt-3" style="gap: 0.5rem;"></div>
         </div>
     </div>
+    </main>
     <footer class="footer">
         <div class="content has-text-centered">
             <p>
-                This is <a href="https://github.com/daniel-tran/steam-points-shop-search" target="_blank">an MIT licensed open source project</a> and is not endorsed by nor affiliated with Valve or Steam.
+                This is <a id="projectRepoLink" href="https://github.com/daniel-tran/steam-points-shop-search" target="_blank">an MIT licensed open source project</a> and is not endorsed by nor affiliated with Valve or Steam.
             </p>
             <p>
                 All Steam data shown is not always guaranteed to match the information available on the <a href="https://store.steampowered.com/points/shop/" target="_blank">Steam Points Shop</a>.
